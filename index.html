@@ -6,53 +6,100 @@
   <title>VTuber Model</title>
   <style>
     html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1b2f; }
-    canvas { display: block; width: 100%; height: 100%; }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
   </style>
 
-  <!-- 1. Live2D Cubism 4 core runtime (required for .moc3) -->
   <script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>
-  <!-- 2. PixiJS v6 (the plugin does NOT work with v7/v8) -->
   <script src="https://cdn.jsdelivr.net/npm/pixi.js@6.5.2/dist/browser/pixi.min.js"></script>
-  <!-- 3. pixi-live2d-display, Cubism 4 build -->
   <script src="https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0/dist/cubism4.min.js"></script>
 </head>
 <body>
   <canvas id="canvas"></canvas>
 
   <script>
+    // ---- Settings you can change ----
+    const MODEL_PATH = 'model/lime_reup5.model3.json';
+    const MODEL_SIZE = 5.5;      // 1.0 = fits frame, 1.5 to 2.5 = zoomed in
+    const FOCUS_Y = 0.1;        // part of the model centered: 0 = top of head, 0.5 = middle, 1 = feet
+    const MODEL_Y_OFFSET = 0;    // extra nudge in pixels: + moves model down, - moves it up
+    const RETURN_TO_CENTER_ON_RELEASE = true;
+    const DISABLE_BLINK_AND_BREATHING = false;
+    const HEAD_Y = 0.12;       // where the head sits on the model: 0 = top, 0.5 = middle (match to your model)
+const LOOK_RANGE = 0.5;    // click this far from the head (fraction of frame size) = full head turn. Lower = more sensitive
+    // ---------------------------------
+
     (async () => {
       const app = new PIXI.Application({
         view: document.getElementById('canvas'),
         resizeTo: window,
         autoStart: true,
-        backgroundAlpha: 0,            // transparent; the CSS background shows through
+        backgroundAlpha: 0,
         resolution: window.devicePixelRatio || 1,
         autoDensity: true,
         antialias: true,
       });
 
-      // Load the model (path is relative to index.html)
-      const model = await PIXI.live2d.Live2DModel.from('model/lime_reup5.model3.json');
+      const model = await PIXI.live2d.Live2DModel.from(MODEL_PATH, {
+        autoInteract: false,
+        idleMotionGroup: 'NoIdleMotion',
+      });
       app.stage.addChild(model);
 
-      // Fit the model to the frame and center it
+      if (DISABLE_BLINK_AND_BREATHING) {
+        model.internalModel.updateNaturalMovements = () => {};
+      }
+
+      // Size the model, then place it so the FOCUS_Y point sits at the middle of the frame
       function fit() {
         const w = app.screen.width, h = app.screen.height;
         const scale = Math.min(w / model.internalModel.width,
-                               h / model.internalModel.height) * 0.9;
+                               h / model.internalModel.height) * MODEL_SIZE;
         model.scale.set(scale);
         model.x = (w - model.width) / 2;
-        model.y = (h - model.height) / 2;
+        model.y = h / 2 - model.height * FOCUS_Y + MODEL_Y_OFFSET;
       }
       fit();
       app.renderer.on('resize', fit);
 
-      // Optional: react to clicks/taps on hit areas defined in your model
-      model.on('hit', (areas) => {
-        console.log('Hit areas:', areas);
-        // Uncomment and match names to your model's motion groups:
-        // if (areas.includes('Body')) model.motion('TapBody');
+      // Click / tap / drag = model looks at the pointer
+      const canvas = app.view;
+      let pressing = false;
+
+      function lookAt(e) {
+  const rect = canvas.getBoundingClientRect();
+  const px = e.clientX - rect.left;
+  const py = e.clientY - rect.top;
+
+  // Head position on screen
+  const headX = model.x + model.width / 2;
+  const headY = model.y + model.height * HEAD_Y;
+
+  // Distance from head, scaled so LOOK_RANGE of the frame = full turn
+  const dx = (px - headX) / (rect.width * LOOK_RANGE);
+  const dy = (py - headY) / (rect.height * LOOK_RANGE);
+
+  const clamp = (v) => Math.max(-1, Math.min(1, v));
+  model.internalModel.focusController.focus(clamp(dx), clamp(-dy));
+}
+
+      canvas.addEventListener('pointerdown', (e) => {
+        pressing = true;
+        lookAt(e);
       });
+
+      canvas.addEventListener('pointermove', (e) => {
+        if (pressing) lookAt(e);
+      });
+
+      function release() {
+        if (!pressing) return;
+        pressing = false;
+        if (RETURN_TO_CENTER_ON_RELEASE) {
+          model.internalModel.focusController.focus(0, 0);
+        }
+      }
+      window.addEventListener('pointerup', release);
+      window.addEventListener('pointercancel', release);
     })();
   </script>
 </body>
