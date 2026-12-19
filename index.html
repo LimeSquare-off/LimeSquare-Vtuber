@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VTuber Model</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #1b1b2f; }
+    canvas { display: block; width: 100%; height: 100%; }
+  </style>
+
+  <!-- 1. Live2D Cubism 4 core runtime (required for .moc3) -->
+  <script src="https://cubism.live2d.com/sdk-web/cubismcore/live2dcubismcore.min.js"></script>
+  <!-- 2. PixiJS v6 (the plugin does NOT work with v7/v8) -->
+  <script src="https://cdn.jsdelivr.net/npm/pixi.js@6.5.2/dist/browser/pixi.min.js"></script>
+  <!-- 3. pixi-live2d-display, Cubism 4 build -->
+  <script src="https://cdn.jsdelivr.net/npm/pixi-live2d-display@0.4.0/dist/cubism4.min.js"></script>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+
+  <script>
+    (async () => {
+      const app = new PIXI.Application({
+        view: document.getElementById('canvas'),
+        resizeTo: window,
+        autoStart: true,
+        backgroundAlpha: 0,            // transparent; the CSS background shows through
+        resolution: window.devicePixelRatio || 1,
+        autoDensity: true,
+        antialias: true,
+      });
+
+      // Load the model (path is relative to index.html)
+      const model = await PIXI.live2d.Live2DModel.from('model/lime_reup5.model3.json');
+      app.stage.addChild(model);
+
+      // Fit the model to the frame and center it
+      function fit() {
+        const w = app.screen.width, h = app.screen.height;
+        const scale = Math.min(w / model.internalModel.width,
+                               h / model.internalModel.height) * 0.9;
+        model.scale.set(scale);
+        model.x = (w - model.width) / 2;
+        model.y = (h - model.height) / 2;
+      }
+      fit();
+      app.renderer.on('resize', fit);
+
+      // Optional: react to clicks/taps on hit areas defined in your model
+      model.on('hit', (areas) => {
+        console.log('Hit areas:', areas);
+        // Uncomment and match names to your model's motion groups:
+        // if (areas.includes('Body')) model.motion('TapBody');
+      });
+    })();
+  </script>
+</body>
+</html>
