@@ -32,7 +32,7 @@
       });
 
       // Load the model (path is relative to index.html)
-      const model = await PIXI.live2d.Live2DModel.from('model/MyModel.model3.json');
+      const model = await PIXI.live2d.Live2DModel.from('vtuber 4/lime_reup5.model3.json');
       app.stage.addChild(model);
 
       // Fit the model to the frame and center it
